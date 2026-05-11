@@ -1,0 +1,43 @@
+version: "3.8"
+
+services:
+  web:
+    build: .
+    container_name: rwggm-web
+    ports:
+      - "8080:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - DB_HOST=db
+      - DB_NAME=revealed_word_ministry
+      - DB_USER=rwggm_user
+      - DB_PASS=secure_password_123
+      - SITE_URL=http://localhost:8080
+      - ENVIRONMENT=production
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.0
+    container_name: rwggm-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root_secure_password
+      MYSQL_DATABASE: revealed_word_ministry
+      MYSQL_USER: rwggm_user
+      MYSQL_PASSWORD: secure_password_123
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./rwggm/backend/db.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "3307:3306"
+    restart: unless-stopped
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "rwggm_user", "-psecure_password_123"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db_data:
