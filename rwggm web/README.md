@@ -1,64 +1,27 @@
 # Revealed Word of God Global Ministry
 
-A modern web application for church ministry management with live streaming capabilities.
+The public website and API run on Node.js with a TypeScript backend. MySQL remains the application database.
 
-## Features
+## Run with Docker Compose
 
-- 📅 **Event Management**: Create and manage church events with live streaming support
-- 🎥 **Live Streaming**: Add YouTube/Facebook live stream URLs to events
-- 👥 **Admin Panel**: Complete admin interface for content management
-- 📱 **Responsive Design**: Mobile-friendly frontend
-- 🐳 **Docker Ready**: Easy deployment with Docker
+Set `DB_PASS`, `MYSQL_ROOT_PASSWORD`, and `SESSION_SECRET` in the deployment environment, then build and start the services with Docker Compose. The site is served at `http://localhost:8080`.
 
-## Quick Start
+The MySQL container initializes a new database from `rwggm/backend/db.sql` on first startup. Existing database volumes are preserved and are not automatically migrated.
 
-### Using Docker (Recommended)
+## Run the Node server directly
 
-1. **Clone or download the project**
-2. **Build and run with Docker Compose:**
-   ```bash
-   docker-compose up -d
-   ```
-3. **Access the application:**
-   - Frontend: http://localhost
-   - Admin Panel: http://localhost/backend/admin/
+Requirements: Node.js 22+ and an existing MySQL database initialized from `rwggm/backend/db.sql`.
 
-### Manual Deployment
+Configure `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `SESSION_SECRET`, and optionally `PORT`; then install dependencies, build with `npm run build`, and start with `npm start`. Development mode is available with `npm run dev`.
 
-1. **Requirements:**
-   - PHP 7.4+ with PDO MySQL extension
-   - MySQL 5.7+ or MariaDB 10.0+
-   - Apache/Nginx web server
+## API
 
-2. **Setup:**
-   - Upload all files to your web server
-   - Import `backend/db.sql` into your MySQL database
-   - Update `backend/config.php` with your database credentials
-   - Set proper permissions on `uploads/` directories
+Public endpoints include `/api/events`, `/api/gallery`, `/api/schedules`, `/api/branches`, `/api/contact`, and `/api/prayer-requests`. Admin authentication is at `/api/admin/login` and `/api/admin/logout`. Authenticated CRUD endpoints are under `/api/admin/{events,gallery,schedules,branches,messages,prayer_requests,subscribers}`.
 
-3. **Access:**
-   - Frontend: `https://yourdomain.com`
-   - Admin: `https://yourdomain.com/backend/admin/`
-   - Default login: `admin` / `admin123`
+Admin routes use an HTTP-only session cookie. Set a unique, private `SESSION_SECRET` for deployment.
 
-## Environment Variables
+## Migration note
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `DB_HOST` | Database host | `localhost` |
-| `DB_NAME` | Database name | `revealed_word_ministry` |
-| `DB_USER` | Database username | `root` |
-| `DB_PASS` | Database password | `` |
-| `SITE_URL` | Site URL | `http://localhost` |
-| `ENVIRONMENT` | Environment | `development` |
+The former PHP admin pages and hosting instructions are not used by the Node runtime. Existing MySQL data remains in place, but the PHP admin interface has not yet been replaced by a browser-based TypeScript admin UI. Use the protected `/api/admin/*` endpoints as the migrated admin API.
 
-## Deployment Options
-
-- **Heroku**: Use the Dockerfile for container deployment
-- **Docker**: Use `docker-compose.yml` for local/container deployment
-- **Traditional Hosting**: Upload files and configure manually
-- **VPS/Cloud**: Use Docker or manual setup
-
-## Support
-
-For issues or questions, check the `DEPLOYMENT_GUIDE.md` file for detailed instructions.
+Traditional PHP-only hosting is no longer supported; deploy to Node.js hosting or Docker/VPS.

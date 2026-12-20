@@ -1,40 +1,37 @@
-version: "3.8"
-
 services:
   web:
     build: .
     container_name: rwggm-web
     ports:
-      - "8080:80"
+      - "8080:8080"
     depends_on:
       db:
         condition: service_healthy
     environment:
-      - DB_HOST=db
-      - DB_NAME=revealed_word_ministry
-      - DB_USER=rwggm_user
-      - DB_PASS=secure_password_123
-      - SITE_URL=http://localhost:8080
-      - ENVIRONMENT=production
+      PORT: 8080
+      NODE_ENV: production
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: revealed_word_ministry
+      DB_USER: rwggm_user
+      DB_PASS: ${DB_PASS:?Set DB_PASS in the deployment environment}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in the deployment environment}
     restart: unless-stopped
 
   db:
     image: mysql:8.0
     container_name: rwggm-db
     environment:
-      MYSQL_ROOT_PASSWORD: root_secure_password
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in the deployment environment}
       MYSQL_DATABASE: revealed_word_ministry
       MYSQL_USER: rwggm_user
-      MYSQL_PASSWORD: secure_password_123
+      MYSQL_PASSWORD: ${DB_PASS:?Set DB_PASS in the deployment environment}
     volumes:
       - db_data:/var/lib/mysql
-      - ./rwggm/backend/db.sql:/docker-entrypoint-initdb.d/init.sql
-    ports:
-      - "3307:3306"
+      - ./rwggm/backend/db.sql:/docker-entrypoint-initdb.d/init.sql:ro
     restart: unless-stopped
-    command: --default-authentication-plugin=mysql_native_password
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "rwggm_user", "-psecure_password_123"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u rwggm_user -p$${MYSQL_PASSWORD}"]
       interval: 10s
       timeout: 5s
       retries: 10
