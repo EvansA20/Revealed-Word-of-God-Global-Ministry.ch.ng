@@ -1267,7 +1267,7 @@
                 submitBtn.disabled = true;
                 
                 // Send data to backend
-                const response = await fetch('./backend/contact.php', {
+                const response = await fetch('/api/contact', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
@@ -1330,7 +1330,7 @@
             const container = document.getElementById('events-container');
             
             try {
-                const response = await fetch('backend/event api.php');
+                const response = await fetch('/api/events');
                 const data = await response.json();
                 
                 if (data.status === 'success') {

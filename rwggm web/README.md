@@ -20,8 +20,6 @@ Public endpoints include `/api/events`, `/api/gallery`, `/api/schedules`, `/api/
 
 Admin routes use an HTTP-only session cookie. Set a unique, private `SESSION_SECRET` for deployment.
 
-## Migration note
+## Deployment note
 
-The former PHP admin pages and hosting instructions are not used by the Node runtime. Existing MySQL data remains in place, but the PHP admin interface has not yet been replaced by a browser-based TypeScript admin UI. Use the protected `/api/admin/*` endpoints as the migrated admin API.
-
-Traditional PHP-only hosting is no longer supported; deploy to Node.js hosting or Docker/VPS.
+The PHP admin pages and PHP-only hosting setup have been replaced. The browser-based TypeScript admin UI is available at `/admin`, backed by the protected `/api/admin/*` routes. Deploy to Node.js hosting or Docker/VPS; PHP-only hosting is not supported.

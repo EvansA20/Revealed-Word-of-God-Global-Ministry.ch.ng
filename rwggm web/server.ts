@@ -1,6 +1,6 @@
 import express, { type Request, type Response, type NextFunction } from 'express';
 import session from 'express-session';
-import mysql from 'mysql2/promise';
+import mysql, { type ResultSetHeader, type RowDataPacket } from 'mysql2/promise';
 import bcrypt from 'bcryptjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +14,8 @@ declare module 'express-session' {
 const app = express();
 const root = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT ?? 8080);
+const sessionSecret = process.env.SESSION_SECRET;
+if (process.env.NODE_ENV === 'production' && !sessionSecret) throw new Error('SESSION_SECRET must be set in production.');
 const pool = mysql.createPool({
   host: process.env.DB_HOST ?? 'localhost',
   port: Number(process.env.DB_PORT ?? 3306),
@@ -29,7 +31,7 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
 app.use(session({
   name: 'rwggm.sid',
-  secret: process.env.SESSION_SECRET ?? 'replace-this-session-secret-before-deploying',
+  secret: sessionSecret ?? 'development-only-secret-change-before-production',
   resave: false,
   saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 8 * 60 * 60 * 1000 },
@@ -63,7 +65,7 @@ app.get(['/api/branches', '/backend/braches api.php'], asyncRoute(async (_req, r
 }));
 app.get(['/api/events', '/backend/event api.php'], asyncRoute(async (req, res) => {
   let sql = 'SELECT * FROM events WHERE event_date >= CURDATE() ORDER BY event_date ASC LIMIT 10';
-  let params: unknown[] = [];
+  let params: Array<string | number> = [];
   if (safe(req.query.type)) { sql = 'SELECT * FROM events WHERE event_type = ? AND event_date >= CURDATE() ORDER BY event_date ASC'; params = [safe(req.query.type)]; }
   else if (safe(req.query.month)) { sql = 'SELECT * FROM events WHERE MONTH(event_date) = ? AND YEAR(event_date) = ? ORDER BY event_date ASC'; params = [Number(req.query.month), Number(req.query.year ?? new Date().getFullYear())]; }
   const [rows] = await pool.execute(sql, params);
@@ -87,8 +89,8 @@ app.get(['/api/schedules', '/backend/schedules api.php'], asyncRoute(async (req,
 
 app.post('/api/admin/login', asyncRoute(async (req, res) => {
   const username = safe(req.body?.username);
-  const password = safe(req.body?.password);
-  const [rows] = await pool.execute<mysql.RowDataPacket[]>('SELECT id, password, role FROM admin_users WHERE username = ? LIMIT 1', [username]);
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const [rows] = await pool.execute<RowDataPacket[]>('SELECT id, password, role FROM admin_users WHERE username = ? LIMIT 1', [username]);
   const user = rows[0];
   if (!user || !await bcrypt.compare(password, user.password)) return res.status(401).json({ status: 'error', message: 'Invalid username or password.' });
   req.session.adminId = user.id;
@@ -118,20 +120,24 @@ for (const resource of Object.keys(resources) as Resource[]) {
     if (!columns.length) return res.status(400).json({ status: 'error', message: 'No fields supplied.' });
     const values = columns.map((key) => req.body[key]);
     const [insert] = await pool.execute(`INSERT INTO ${resource} (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`, values);
-    res.status(201).json({ status: 'success', id: (insert as mysql.ResultSetHeader).insertId });
+    res.status(201).json({ status: 'success', id: (insert as ResultSetHeader).insertId });
   }));
   app.put(`/api/admin/${resource}/:id`, requireAdmin, asyncRoute(async (req, res) => {
     const columns = resources[resource].filter((key) => key !== 'id' && key in (req.body ?? {}));
     if (!columns.length) return res.status(400).json({ status: 'error', message: 'No fields supplied.' });
     const [update] = await pool.execute(`UPDATE ${resource} SET ${columns.map((key) => `${key} = ?`).join(', ')} WHERE id = ?`, [...columns.map((key) => req.body[key]), Number(req.params.id)]);
-    res.json({ status: 'success', affectedRows: (update as mysql.ResultSetHeader).affectedRows });
+    res.json({ status: 'success', affectedRows: (update as ResultSetHeader).affectedRows });
   }));
   app.delete(`/api/admin/${resource}/:id`, requireAdmin, asyncRoute(async (req, res) => {
     const [deleteResult] = await pool.execute(`DELETE FROM ${resource} WHERE id = ?`, [Number(req.params.id)]);
-    res.json({ status: 'success', affectedRows: (deleteResult as mysql.ResultSetHeader).affectedRows });
+    res.json({ status: 'success', affectedRows: (deleteResult as ResultSetHeader).affectedRows });
   }));
 }
 
+app.get(['/admin', '/admin/'], (_req, res) => res.sendFile(path.join(root, 'rwggm/frontend/admin.html')));
+app.get('/admin.js', (_req, res) => res.sendFile(path.join(root, 'dist/rwggm/frontend/admin.js')));
+app.get(['/backend/admin', '/backend/admin/'], (_req, res) => res.redirect('/admin'));
+app.use('/backend/admin', (_req, res) => res.redirect('/admin'));
 app.use('/backend', (_req, res) => res.status(404).json({ status: 'error', message: 'This endpoint has been migrated. Use /api.' }));
 app.use(express.static(path.join(root, 'rwggm/frontend')));
 app.get('/', (_req, res) => res.sendFile(path.join(root, 'rwggm/frontend/index.html')));

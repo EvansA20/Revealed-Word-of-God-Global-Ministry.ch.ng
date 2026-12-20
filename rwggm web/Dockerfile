@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install
 COPY tsconfig.json server.ts ./
+COPY rwggm/frontend ./rwggm/frontend
 RUN npm run build
 
 FROM node:22-alpine

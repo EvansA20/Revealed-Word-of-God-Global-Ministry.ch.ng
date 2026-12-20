@@ -1,140 +1,30 @@
-# Revealed Word of God Global Ministry - Deployment Guide
+# Deployment Guide
 
-## Project Overview
-This is a PHP/MySQL web application for a church ministry with admin panel and public frontend.
+The application uses a TypeScript Node.js server and MySQL. Deploy it on a Node-capable host or with Docker Compose; PHP-only shared hosting is not supported.
 
-## Files Structure
-```
-/ (root directory)
-├── index.html (Frontend)
-├── backend/
-│   ├── config.php (Database configuration)
-│   ├── db.sql (Database schema)
-│   ├── admin/ (Admin panel)
-│   ├── *.php (API endpoints)
-│   └── uploads/ (File uploads)
-├── uploads/ (Public uploads)
-└── *.jpg (Images)
-```
+## Docker Compose deployment
 
-## Deployment Options
+1. Configure `DB_PASS`, `MYSQL_ROOT_PASSWORD`, and `SESSION_SECRET` as deployment secrets.
+2. Build and start the services using your Docker Compose interface or deployment provider.
+3. Expose port `8080` through your reverse proxy and enable HTTPS.
+4. Open `/` for the ministry website and `/admin` for the admin panel.
 
-### Option 1: Traditional Web Hosting (Recommended)
+The database schema is initialized from `rwggm/backend/db.sql` only when MySQL creates a fresh data directory. Existing volumes are not overwritten.
 
-#### Requirements:
-- PHP 7.4+ with PDO MySQL extension
-- MySQL 5.7+ or MariaDB 10.0+
-- Apache/Nginx web server
-- FTP/SFTP access
+## Node deployment
 
-#### Steps:
+Use Node.js 22 or later. Configure `PORT`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, and a strong `SESSION_SECRET`. Build the project with `npm run build` and start the compiled server with `npm start`. The MySQL schema must already be imported from `rwggm/backend/db.sql`.
 
-1. **Upload Files**
-   - Upload all files to your web root directory
-   - Ensure `backend/uploads/` and `uploads/` directories are writable (chmod 755)
+## Admin
 
-2. **Database Setup**
-   - Create a new MySQL database
-   - Import `backend/db.sql`
-   - Update `backend/config.php` with your database credentials
+The browser-based admin panel is available at `/admin`. It supports login and management of events, gallery entries, schedules, branches, messages, prayer requests, and subscribers. Admin credentials are stored in the MySQL `admin_users` table; change any seeded credentials before production use.
 
-3. **Configuration**
-   - Edit `backend/config.php`:
-     ```php
-     private $host = "localhost"; // or your DB host
-     private $db_name = "your_database_name";
-     private $username = "your_db_username";
-     private $password = "your_db_password";
-     ```
+## Production checklist
 
-4. **Admin Setup**
-   - Access `/backend/admin/login.php`
-   - Default admin credentials: admin/admin123 (change after first login)
+- Use HTTPS and a unique session secret.
+- Keep the database private and restrict database user permissions.
+- Back up the MySQL volume.
+- Verify the admin login and each required public form after deployment.
+- Do not deploy default or shared credentials.
 
-### Option 2: VPS/Cloud Server
-
-#### Using Docker (Recommended for VPS)
-
-1. **Create Dockerfile**
-```dockerfile
-FROM php:8.1-apache
-RUN docker-php-ext-install pdo pdo_mysql
-COPY . /var/www/html/
-RUN chown -R www-data:www-data /var/www/html/
-EXPOSE 80
-```
-
-2. **Create docker-compose.yml**
-```yaml
-version: '3.8'
-services:
-  web:
-    build: .
-    ports:
-      - "80:80"
-    depends_on:
-      - db
-  db:
-    image: mysql:8.0
-    environment:
-      MYSQL_ROOT_PASSWORD: your_password
-      MYSQL_DATABASE: revealed_word_ministry
-    volumes:
-      - ./backend/db.sql:/docker-entrypoint-initdb.d/init.sql
-```
-
-3. **Deploy**
-```bash
-docker-compose up -d
-```
-
-### Option 3: Heroku Deployment
-
-1. **Create Heroku app**
-```bash
-heroku create your-app-name
-```
-
-2. **Add PHP buildpack**
-```bash
-heroku buildpacks:set heroku/php
-heroku buildpacks:add heroku/mysql
-```
-
-3. **Configure database**
-```bash
-heroku addons:create jawsdb:mysql
-```
-
-4. **Deploy**
-```bash
-git init
-git add .
-git commit -m "Initial commit"
-git push heroku main
-```
-
-## Security Checklist
-
-- [ ] Change default admin password
-- [ ] Update SITE_URL in config.php
-- [ ] Set proper file permissions
-- [ ] Enable HTTPS/SSL
-- [ ] Configure backup system
-- [ ] Set up monitoring
-
-## Post-Deployment
-
-1. Test admin login
-2. Test event creation
-3. Test frontend event display
-4. Verify file uploads work
-5. Check all API endpoints
-
-## Support
-
-For issues, check:
-- PHP error logs
-- Database connection
-- File permissions
-- Web server configuration
+Traditional PHP/Apache deployment instructions have been retired.
